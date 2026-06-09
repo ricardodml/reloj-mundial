@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Reloj mundial y clima en tiempo real</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+    text-align:center;
+    font-family: Arial, sans-serif;
+    margin:0;
+    padding:20px;
+    background-image: url("https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57730/land_ocean_ice_2048.jpg");
+    background-size: cover;
+    background-repeat: repeat-x;
+    background-position: 0 center;
+    background-attachment: fixed;
+    animation: girarTierra 300s linear infinite;
+    transition: background-color 0.5s ease;
+}
+
+@keyframes girarTierra{
+    0%{ background-position: 0 0; }
+    100%{ background-position: -3000px 0; }
+}
+
+body.night-mode{
+    background-color: rgba(0,0,20,0.6);
+}
+
+body::before{
+    content:"";
+    position:fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    background: rgba(0,0,0,0.3);
+    z-index:-1;
+}
+
+.contenido{
+    background: rgba(0,0,0,0.75);
+    padding:25px;
+    border-radius:15px;
+    display:inline-block;
+    backdrop-filter: blur(4px);
+    color:white;
+}
+
+.clock{
+    margin:15px;
+    padding:15px;
+    background: rgba(255,255,255,0.95);
+    border-radius:12px;
+    display:inline-block;
+    min-width:260px;
+    position:relative;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.clock:hover{
+    transform: translateY(-5px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+}
+
+.time{
+    font-size:20px;
+    font-weight:bold;
+    color:#111;
+}
+
+.date{
+    font-size:14px;
+    color:#333;
+}
+
+.weather{
+    margin-top:8px;
+    font-size:15px;
+    font-weight:bold;
+    color:#000;
+}
+
+.day{ color:orange; }
+.night{ color:#0033cc; }
+
+.controls{
+    margin:15px 0;
+}
+
+button{
+    padding:6px 10px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    margin:5px;
+    background:#007BFF;
+    color:white;
+    font-weight:bold;
+}
+
+button:hover{
+    background:#0056b3;
+}
+
+input{
+    padding:6px;
+    border-radius:6px;
+    border:none;
+}
+
+.delete-btn{
+    position:absolute;
+    top:5px;
+    right:8px;
+    cursor:pointer;
+    color:red;
+    font-weight:bold;
+}
+
+.pamela{
+    position:fixed;
+    bottom:0;
+    right:0;
+    width:160px;
+}
+
+/* Estilos de la gráfica nueva */
+.grafica-seccion {
+    margin-top: 30px;
+    border-top: 1px dashed rgba(255,255,255,0.3);
+    padding-top: 20px;
+}
+
+.bar-container {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    height: 120px;
+    gap: 15px;
+    margin-top: 10px;
+}
+
+.bar-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 45px;
+}
+
+.bar {
+    width: 100%;
+    border-radius: 4px 4px 0 0;
+    transition: height 0.8s ease, background-color 0.5s ease;
+    min-height: 5px;
+}
+
+.bar-label {
+    font-size: 10px;
+    margin-top: 5px;
+    color: #ccc;
+    white-space: nowrap;
+}
+
+.bar-temp {
+    font-size: 11px;
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+
+.footer{
+    margin-top:40px;
+    padding:15px;
+    color:white;
+    font-size:16px;
+}
+
+.footer a{
+    color:#ff4da6;
+    text-decoration:none;
+    font-weight:bold;
+}
+
+.footer a:hover{
+    text-decoration:underline;
+}
+
+@media(max-width:600px){
+    .clock{
+        display:block;
+        margin:15px auto;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="contenido">
+
+    <h1>🌎 Reloj mundial con clima</h1>
+    <p>Hora actual y clima en tiempo real de varios países.</p>
+
+    <img src="https://static.vecteezy.com/system/resources/previews/009/589/409/large_2x/clock-transparent-free-png.png" width="120">
+
+    <div class="controls">
+        <input type="text" id="cityInput" placeholder="Agrega una ciudad">
+        <button onclick="agregarCiudad()">Agregar</button>
+    </div>
+
+    <div id="clocks"></div>
+
+    <div class="grafica-seccion">
+        <h3>📊 Comparativa de Temperaturas</h3>
+        <div id="barrasGrafica" class="bar-container"></div>
+    </div>
+
+</div>
+
+<a href="https://www.milenio.com/monterrey" target="_blank">
+    <img src="https://th.bing.com/th/id/R.25240702ed4dffee01082fc42f00d4c2?rik=TfiZlYRLxnIMEg&pid=ImgRaw&r=0.jpg" alt="Clima Monterrey" class="pamela">
+</a>
+
+<div class="footer">
+    Instagram <a href="https://instagram.com/dexter_865" target="_blank"> @dexter_865 </a>
+</div>
+
+<script>
+let countries = [
+    { name: "México 🇲🇽", zone: "America/Mexico_City", locale: "es-MX", lat: 19.43, lon: -99.13 },
+    { name: "USA 🇺🇸", zone: "America/New_York", locale: "en-US", lat: 40.71, lon: -74.00 },
+    { name: "España 🇪🇸", zone: "Europe/Madrid", locale: "es-ES", lat: 40.41, lon: -3.70 },
+    { name: "Japón 🇯🇵", zone: "Asia/Tokyo", locale: "ja-JP", lat: 35.68, lon: 139.69 }
+];
+
+const container = document.getElementById("clocks");
+const elementos = {};
+const cacheClima = {};
+
+const getId = zone => zone.replaceAll("/", "-");
+
+function inicializarFormateadores(c) {
+    c.formatter = new Intl.DateTimeFormat(c.locale, {
+        timeZone: c.zone,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+    });
+    c.dateFormatter = new Intl.DateTimeFormat(c.locale, {
+        timeZone: c.zone,
+        dateStyle: "medium"
+    });
+}
+
+countries.forEach(inicializarFormateadores);
+
+function crearTarjetas(){
+    container.innerHTML = "";
+    countries.forEach(country => {
+        const id = getId(country.zone);
+        const div = document.createElement("div");
+        div.className = "clock";
+        div.innerHTML = `
+            <div class="delete-btn" onclick="eliminarCiudad('${country.zone}')">×</div>
+            <div class="time"></div>
+            <div class="date"></div>
+            <div class="weather">⏳ Cargando...</div>
+        `;
+        container.appendChild(div);
+        elementos[id] = {
+            time: div.querySelector(".time"),
+            date: div.querySelector(".date"),
+            weather: div.querySelector(".weather")
+        };
+    });
+}
+
+function actualizarReloj(){
+    const ahora = new Date();
+    let noches = 0;
+    countries.forEach(country => {
+        const id = getId(country.zone);
+        const el = elementos[id];
+        if(!el) return;
+        const hora = country.formatter.format(ahora);
+        const fecha = country.dateFormatter.format(ahora);
+        const horaNum = new Date(ahora.toLocaleString("en-US", { timeZone: country.zone })).getHours();
+        const esDia = horaNum >= 6 && horaNum < 18;
+        if(!esDia) noches++;
+        el.time.innerHTML = `${country.name}: ${hora} <span class="${esDia ? 'day' : 'night'}">${esDia ? '🌞' : '🌙'}</span>`;
+        el.date.textContent = fecha;
+    });
+    document.body.classList.toggle("night-mode", noches > countries.length / 2);
+}
+
+// Función para actualizar la gráfica visualmente
+function dibujarGrafica() {
+    const contenedor = document.getElementById("barrasGrafica");
+    contenedor.innerHTML = "";
+    
+    countries.forEach(c => {
+        const id = getId(c.zone);
+        if(cacheClima[id]) {
+            const temp = cacheClima[id].valor;
+            const altura = Math.max(Math.abs(temp) * 3, 10); // Escala simple de altura
+            const color = temp > 25 ? '#ff4d4d' : (temp < 15 ? '#4dabff' : '#ffcc00');
+
+            const item = document.createElement("div");
+            item.className = "bar-item";
+            item.innerHTML = `
+                <div class="bar-temp">${temp.toFixed(1)}°</div>
+                <div class="bar" style="height: ${altura}px; background-color: ${color};"></div>
+                <div class="bar-label">${c.name.split(' ')[0]}</div>
+            `;
+            contenedor.appendChild(item);
+        }
+    });
+}
+
+async function obtenerClima(country){
+    const id = getId(country.zone);
+    const el = elementos[id];
+    try{
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${country.lat}&longitude=${country.lon}&current=temperature_2m,relative_humidity_2m,windspeed_10m`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const temp = data.current.temperature_2m;
+        const hum = data.current.relative_humidity_2m;
+        const wind = data.current.windspeed_10m;
+        let tipo = "🌤 Templado";
+        if(temp >= 30) tipo = "🔥 Caluroso";
+        else if(hum >= 70) tipo = "💧 Húmedo";
+        else if(hum <= 30) tipo = "🏜 Seco";
+
+        const html = `🌡 ${temp.toFixed(1)}°C | 💧 ${hum}% | 💨 ${wind} km/h <br>${tipo}`;
+        el.weather.innerHTML = html;
+
+        cacheClima[id] = { html, valor: temp, time: Date.now() };
+    }catch{
+        el.weather.textContent = "Error";
+    }
+}
+
+async function actualizarClimaTodo(){
+    const promesas = countries.map(c => obtenerClima(c));
+    await Promise.all(promesas);
+    dibujarGrafica(); // Dibujar después de obtener los datos
+}
+
+function eliminarCiudad(zone){
+    countries = countries.filter(c => c.zone !== zone);
+    crearTarjetas();
+    actualizarClimaTodo();
+}
+
+async function agregarCiudad(){
+    const input = document.getElementById("cityInput");
+    const ciudad = input.value.trim();
+    if(!ciudad) return;
+
+    const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${ciudad}&count=1`;
+    const res = await fetch(geoUrl);
+    const data = await res.json();
+
+    if(data.results && data.results.length > 0){
+        const lugar = data.results[0];
+        if(countries.some(c => c.zone === lugar.timezone)){
+            alert("Esa ciudad ya existe");
+            return;
+        }
+        const nuevo = {
+            name: lugar.name + " 🌍",
+            zone: lugar.timezone,
+            locale: "en-US",
+            lat: lugar.latitude,
+            lon: lugar.longitude
+        };
+        inicializarFormateadores(nuevo);
+        countries.push(nuevo);
+        crearTarjetas();
+        actualizarClimaTodo();
+    }
+    input.value = "";
+}
+
+document.getElementById("cityInput").addEventListener("keypress", e => {
+    if(e.key === "Enter") agregarCiudad();
+});
+
+// Inicio
+crearTarjetas();
+actualizarReloj();
+actualizarClimaTodo();
+
+setInterval(actualizarReloj, 1000);
+setInterval(actualizarClimaTodo, 600000);
+</script>
+
+</body>
+</html>
